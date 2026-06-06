@@ -1,220 +1,224 @@
-# 🛡️ ComplianceIQ — AI Compliance & Regulatory Monitoring Agent
+# 🏛️ ComplianceIQ — Indian Regulatory Compliance Agent
 
-> **Enterprise-grade AI-powered compliance monitoring platform** that continuously tracks Indian regulatory changes, analyzes business impact, generates action items, and proactively alerts stakeholders before deadlines.
+> **A production-grade AI agent that crawls Indian regulatory bodies (GST, SEBI, RBI, MCA, IRDAI), analyzes new circulars with Claude Sonnet, and alerts your team before deadlines hit.**
 
 ---
 
-## 🏗️ Architecture Overview
+## 📸 Overview
+
+Indian businesses miss compliance deadlines because regulatory updates are scattered across 5+ government portals. ComplianceIQ crawls them all every 6 hours, uses Claude Sonnet to extract deadlines and action items, scores severity, and sends alerts via WhatsApp, Email, or Telegram — before it's too late.
+
+---
+
+## 🏗️ Architecture
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│                     ComplianceIQ Platform                        │
-├──────────────┬──────────────┬──────────────┬────────────────────┤
-│   React SPA  │   FastAPI    │   Scheduler  │   Background       │
-│   Dashboard  │   API Layer  │   (APSched)  │   Workers          │
-├──────────────┴──────────────┴──────────────┴────────────────────┤
-│                    Service Layer                                  │
-│  ┌─────────┐ ┌───────────┐ ┌──────────┐ ┌────────────────────┐ │
-│  │ Crawler │ │ Processor │ │   RAG    │ │  Notification      │ │
-│  │ Service │ │ (Claude)  │ │ Engine   │ │  Engine            │ │
-│  └─────────┘ └───────────┘ └──────────┘ └────────────────────┘ │
-├─────────────────────────────────────────────────────────────────┤
-│  PostgreSQL  │  Redis  │  ChromaDB  │  Playwright              │
-└─────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│              React Frontend (Vite + Tailwind)               │
+│  Dashboard · Alerts · Deadlines · Documents · Chat · Clients│
+└────────────────────────┬────────────────────────────────────┘
+                         │ REST + WebSocket
+┌────────────────────────▼────────────────────────────────────┐
+│                FastAPI Backend (ComplianceIQ)               │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │              Scheduler (APScheduler)                │   │
+│  │         Crawls every 6 hours automatically          │   │
+│  └──────────────────┬──────────────────────────────────┘   │
+│                     │                                       │
+│  ┌──────────────────▼──────────────────────────────────┐   │
+│  │           Regulatory Crawlers (Playwright)          │   │
+│  │   GST/CBIC · SEBI · RBI · MCA · IRDAI               │   │
+│  └──────────────────┬──────────────────────────────────┘   │
+│                     │                                       │
+│  ┌──────────────────▼──────────────────────────────────┐   │
+│  │         Document Analyzer (Claude Sonnet)           │   │
+│  │  Extracts: summary · deadlines · severity ·         │   │
+│  │  action items · affected industries                 │   │
+│  └──────────────────┬──────────────────────────────────┘   │
+│                     │                                       │
+│  ┌──────────────────▼──────────────────────────────────┐   │
+│  │         RAG Query Engine (ChromaDB + OpenAI)        │   │
+│  │     Natural language Q&A over compliance docs       │   │
+│  └──────────────────┬──────────────────────────────────┘   │
+│                     │                                       │
+│  ┌──────────────────▼──────────────────────────────────┐   │
+│  │          Notification Dispatcher                    │   │
+│  │     WhatsApp (Twilio) · Email (SendGrid) · Telegram │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  PostgreSQL + Redis + ChromaDB                              │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-## 🚀 Quick Start
+---
 
-### Prerequisites
-- Python 3.11+
-- Node.js 20+
-- PostgreSQL 16+
-- Redis 7+
-- Docker & Docker Compose (recommended)
+## 🤖 How It Works
 
-### Option 1: Docker Compose (Recommended)
+1. **Crawl** → Playwright crawlers scrape GST, SEBI, RBI, MCA, IRDAI every 6 hours
+2. **Analyze** → Claude Sonnet extracts summary, deadlines, severity (Critical/High/Medium/Low), action items, and affected industries from each document
+3. **Score** → Compliance score calculated per client based on pending items
+4. **Store** → Documents + embeddings saved to PostgreSQL + ChromaDB
+5. **Alert** → Deadline approaching? Team gets notified via WhatsApp/Email/Telegram automatically
+6. **Chat** → Ask questions in plain English: *"What are the GST filing deadlines this month?"* → RAG engine answers from actual circulars
+7. **Dashboard** → Visual overview of all clients, deadlines, alerts, and compliance scores
 
-```bash
-# Clone the repo
-git clone https://github.com/your-org/compliance-agent.git
-cd compliance-agent
+---
 
-# Copy environment template
-cp .env.example .env
-# Edit .env with your API keys
-
-# Start all services
-docker-compose up -d
-
-# Seed the database
-docker-compose exec api python -m scripts.seed_db
-
-# Access:
-# - API: http://localhost:8000/api/docs
-# - Dashboard: http://localhost:8000 (serves frontend)
-```
-
-### Option 2: Local Development
-
-```bash
-# Backend
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-playwright install chromium
-
-# Database
-createdb compliance_iq
-python -m scripts.seed_db
-
-# Start backend
-uvicorn backend.main:app --reload --port 8000
-
-# Frontend (separate terminal)
-cd frontend
-npm install
-npm run dev
-# Dashboard: http://localhost:3000
-```
-
-## 📁 Project Structure
+## 📁 Folder Structure
 
 ```
 compliance-agent/
 ├── backend/
-│   ├── api/                      # API layer
-│   │   ├── deps.py               # Auth, pagination dependencies
-│   │   ├── router.py             # Aggregated API router
-│   │   └── endpoints/            # Route handlers
-│   │       ├── auth.py           # JWT authentication
-│   │       ├── crawl.py          # Crawler control
-│   │       ├── documents.py      # Document CRUD
-│   │       ├── alerts.py         # Alert management
-│   │       ├── deadlines.py      # Deadline tracking
-│   │       ├── clients.py        # Client management
-│   │       ├── query.py          # RAG Q&A endpoint
-│   │       └── dashboard.py      # Dashboard analytics
-│   ├── models/                   # SQLAlchemy ORM models
-│   │   ├── regulator.py
-│   │   ├── client.py
-│   │   ├── document.py
-│   │   ├── alert.py
-│   │   ├── deadline.py
-│   │   ├── user.py
-│   │   ├── audit_log.py
-│   │   └── notification.py
-│   ├── schemas/                  # Pydantic request/response schemas
+│   ├── api/endpoints/        # auth, clients, deadlines, documents, alerts, query, dashboard
+│   ├── models/               # Client, Document, Deadline, Alert, Notification, AuditLog
+│   ├── schemas/              # Pydantic models
 │   ├── services/
-│   │   ├── crawler/              # Regulator web crawlers
-│   │   │   ├── base.py           # Abstract crawler interface
-│   │   │   ├── sebi.py           # SEBI circulars crawler
-│   │   │   ├── rbi.py            # RBI notifications crawler
-│   │   │   ├── mca.py            # MCA circulars crawler
-│   │   │   ├── gst.py            # GST/CBIC updates crawler
-│   │   │   ├── irdai.py          # IRDAI circulars crawler
-│   │   │   └── manager.py        # Crawler orchestration
-│   │   ├── processor/
-│   │   │   ├── document_analyzer.py  # Claude-powered analysis
-│   │   │   ├── industry_mapper.py    # Client-industry mapping
-│   │   │   └── prompt_templates.py   # LLM prompt templates
-│   │   ├── rag/
-│   │   │   ├── knowledge_base.py     # ChromaDB + LlamaIndex
-│   │   │   └── query_engine.py       # RAG query answering
-│   │   ├── notification/
-│   │   │   ├── whatsapp.py           # Twilio WhatsApp
-│   │   │   ├── email.py              # SendGrid email
-│   │   │   ├── telegram.py           # Telegram Bot API
-│   │   │   └── dispatcher.py         # Multi-channel dispatcher
-│   │   ├── scheduler/
-│   │   │   └── jobs.py               # APScheduler jobs
-│   │   └── compliance/
-│   │       └── score.py              # Compliance scoring
-│   ├── utils/
-│   │   ├── logging.py
-│   │   ├── security.py
-│   │   └── pdf.py
-│   ├── config.py                 # Central configuration
-│   ├── database.py               # SQLAlchemy engine & sessions
-│   └── main.py                   # FastAPI application entry
+│   │   ├── crawler/          # GST, SEBI, RBI, MCA, IRDAI Playwright crawlers
+│   │   ├── processor/        # Claude Sonnet document analyzer + prompt templates
+│   │   ├── rag/              # ChromaDB knowledge base + query engine
+│   │   ├── compliance/       # Compliance score calculator
+│   │   ├── notification/     # WhatsApp, Email, Telegram dispatchers
+│   │   └── scheduler/        # APScheduler jobs (crawl every 6hrs)
+│   ├── utils/                # Security, logging, PDF utilities
+│   ├── config.py             # Pydantic settings
+│   ├── database.py           # Async SQLAlchemy + PostgreSQL
+│   └── main.py
 ├── frontend/
 │   ├── src/
-│   │   ├── api/client.js         # API client
-│   │   ├── components/Layout.jsx # App shell
-│   │   └── pages/                # Dashboard, Alerts, etc.
-│   ├── index.html
-│   ├── vite.config.js
-│   └── tailwind.config.js
-├── tests/
-│   └── test_api.py
+│   │   ├── pages/            # Dashboard, Alerts, Deadlines, Documents, Chat, Clients
+│   │   ├── components/       # Layout
+│   │   └── api/              # API client
+│   └── package.json
 ├── scripts/
-│   └── seed_db.py
-├── .github/workflows/ci.yml
-├── Dockerfile
-├── docker-compose.yml
-├── requirements.txt
+│   └── seed_db.py            # Seed demo data
+├── tests/
 ├── .env.example
-└── README.md
+├── docker-compose.yml
+├── Dockerfile
+└── pyproject.toml
 ```
 
-## 🔌 API Endpoints
+---
+
+## ⚡ Quick Start
+
+### 1. Clone & Configure
+```bash
+git clone <repo-url>
+cd compliance-agent
+cp .env.example .env
+# Add ANTHROPIC_API_KEY, OPENAI_API_KEY, DATABASE_URL
+```
+
+### 2. Run with Docker (Recommended)
+```bash
+docker-compose up --build
+```
+
+This starts: FastAPI backend + React frontend + PostgreSQL + Redis + ChromaDB
+
+### 3. Run Locally
+```bash
+# Backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn backend.main:app --reload --port 8000
+
+# Frontend
+cd frontend
+npm install
+npm run dev
+```
+
+### 4. Seed Demo Data
+```bash
+python scripts/seed_db.py
+```
+
+Open: http://localhost:3000
+
+---
+
+## 📡 API Reference
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/auth/register` | Register new user |
-| `POST` | `/api/auth/login` | Login, get JWT |
-| `POST` | `/api/crawl/run` | Trigger regulator crawl |
-| `GET` | `/api/documents` | List documents (paginated) |
-| `POST` | `/api/documents/process` | Process pending docs |
-| `GET` | `/api/alerts` | List alerts |
-| `PATCH` | `/api/alerts/{id}` | Update alert status |
-| `GET` | `/api/deadlines` | List deadlines |
-| `PATCH` | `/api/deadlines/{id}` | Mark deadline complete |
-| `GET` | `/api/clients` | List clients |
-| `POST` | `/api/clients` | Create client |
-| `POST` | `/api/ask` | Ask compliance question (RAG) |
-| `GET` | `/api/dashboard/stats` | Dashboard statistics |
-| `GET` | `/api/dashboard/risk-heatmap` | Risk heatmap data |
-| `GET` | `/api/dashboard/recent-updates` | Latest regulatory changes |
+| `POST` | `/api/auth/login` | JWT authentication |
+| `GET` | `/api/clients` | List all clients |
+| `GET` | `/api/deadlines` | Upcoming compliance deadlines |
+| `GET` | `/api/alerts` | Active alerts |
+| `GET` | `/api/documents` | Crawled regulatory documents |
+| `POST` | `/api/crawl/trigger` | Manually trigger a crawl |
+| `POST` | `/api/query` | RAG chat — ask compliance questions |
+| `GET` | `/api/dashboard` | Compliance scores + summary stats |
 
-Full interactive docs at `/api/docs` (Swagger UI).
+### POST `/api/query` — Ask Anything
+```json
+// Request
+{ "question": "What are the GST filing deadlines this month?" }
 
-## 🤖 AI Pipeline
+// Response
+{
+  "answer": "Based on CBIC Circular dated 15 May 2026, GSTR-3B is due on 20th June for monthly filers...",
+  "sources": ["CBIC Circular 2026-05-15", "GST Notification 18/2026"]
+}
+```
 
-1. **Crawl** → Playwright crawls regulator websites every 6 hours
-2. **Extract** → PDF text extraction (PyPDF2 + pdfplumber fallback)
-3. **Analyze** → Claude Sonnet extracts summaries, deadlines, severity, actions
-4. **Map** → Documents mapped to affected industries and clients
-5. **Alert** → Multi-channel notifications (WhatsApp/Email/Telegram)
-6. **Index** → ChromaDB vector store for semantic search
-7. **Answer** → RAG-powered Q&A for compliance queries
+---
 
-## 🔐 Security
+## ⚙️ Configuration
 
-- JWT authentication with refresh tokens
-- Bcrypt password hashing
-- Input validation via Pydantic
-- CORS protection
-- Rate limiting
-- Environment-based secrets
-- Webhook signature verification
+| Variable | Description |
+|----------|-------------|
+| `ANTHROPIC_API_KEY` | Claude Sonnet for document analysis |
+| `OPENAI_API_KEY` | text-embedding-3-small for RAG |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` | Redis for caching + task queue |
+| `CHROMA_PERSIST_DIR` | ChromaDB vector store path |
+| `CRAWL_INTERVAL_HOURS` | How often to crawl (default: 6) |
+| `TWILIO_ACCOUNT_SID` | WhatsApp alerts via Twilio |
+| `SENDGRID_API_KEY` | Email alerts |
+| `TELEGRAM_BOT_TOKEN` | Telegram alerts |
 
-## 💰 Pricing Tiers
+---
 
-| Tier | Price | Features |
-|------|-------|----------|
-| Starter | ₹75,000/month | 1 regulator, 5 clients, email alerts |
-| Professional | ₹2,00,000/month | 5 regulators, 25 clients, WhatsApp + Email |
-| Enterprise | ₹5,00,000/month | All regulators, unlimited clients, all channels, custom integrations |
+## 🏛️ Covered Regulators
 
-## 📈 Scaling
+| Regulator | What it Monitors |
+|-----------|-----------------|
+| **GST/CBIC** | GST filings, circulars, rate changes |
+| **SEBI** | Securities regulations, disclosures |
+| **RBI** | Banking circulars, forex regulations |
+| **MCA** | Company law, ROC filings |
+| **IRDAI** | Insurance regulations |
 
-- Horizontal API scaling via Docker replicas
-- Redis for caching and task queues
-- PostgreSQL with connection pooling
-- ChromaDB persistent vector store
-- Background workers for heavy processing
-- CDN for frontend assets (Vercel)
+---
 
-## 📄 License
+## 🚀 Scaling Path
 
-Proprietary — Built for commercial deployment.
+| Stage | Upgrade |
+|-------|---------|
+| **Now** | Single instance + PostgreSQL |
+| **CA firms** | Multi-tenant per firm, per-client deadline calendars |
+| **SaaS** | Subscription tiers, custom regulator feeds, API access |
+| **Enterprise** | SOC 2 compliance, audit trails, Slack/Teams integration |
+
+---
+
+## 📦 Built With
+
+- **FastAPI** — Async Python backend
+- **Claude Sonnet (claude-sonnet-4-20250514)** — Regulatory document analysis
+- **Playwright** — Headless crawling of government portals
+- **ChromaDB** — Vector store for RAG
+- **OpenAI Embeddings** — text-embedding-3-small
+- **React + Vite + Tailwind** — Frontend dashboard
+- **PostgreSQL + Redis** — Production database stack
+- **Twilio / SendGrid / Telegram** — Multi-channel alerts
+- **Docker** — Reproducible deployment
+
+---
+
+*Day 5/27 — Built by Pranav | IIT Kharagpur · AI Automation Agency*
