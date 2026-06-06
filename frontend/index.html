@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ComplianceIQ — AI Compliance Monitoring</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Inline critical CSS for preview */
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: #0f172a; color: #f1f5f9; }
+    #root { min-height: 100vh; }
+    .loading-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    .pulse { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div class="loading-screen">
+      <div class="pulse" style="text-align:center;">
+        <div style="font-size:48px;margin-bottom:16px;">🛡️</div>
+        <div style="font-size:24px;font-weight:700;color:#3b82f6;">ComplianceIQ</div>
+        <div style="color:#94a3b8;margin-top:8px;">Loading dashboard...</div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

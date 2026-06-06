@@ -1,0 +1,215 @@
+"""
+ComplianceIQ — Email Notification Service (via SendGrid)
+==========================================================
+"""
+
+from __future__ import annotations
+
+from typing import Optional
+
+from sendgrid import SendGridAPIClient
+from sendgrid.helpers.mail import Mail, Email, To, Content, HtmlContent
+
+from backend.config import settings
+from backend.utils.logging import logger
+
+
+class EmailService:
+    """Send compliance alerts and reports via email using SendGrid."""
+
+    def __init__(self) -> None:
+        self._client: Optional[SendGridAPIClient] = None
+        self._enabled = bool(settings.SENDGRID_API_KEY)
+
+    @property
+    def client(self) -> SendGridAPIClient:
+        if self._client is None:
+            self._client = SendGridAPIClient(settings.SENDGRID_API_KEY)
+        return self._client
+
+    async def send_email(
+        self,
+        to_email: str,
+        subject: str,
+        plain_text: str,
+        html_content: Optional[str] = None,
+    ) -> dict:
+        """Send a compliance alert email."""
+        if not self._enabled:
+            logger.warning("SendGrid not configured, skipping email")
+            return {"success": False, "error": "not_configured"}
+
+        try:
+            from_email = Email(settings.EMAIL_FROM, settings.EMAIL_FROM_NAME)
+            to = To(to_email)
+            content = Content("text/plain", plain_text)
+
+            mail = Mail(from_email, to, subject, content)
+
+            if html_content:
+                mail.add_content(HtmlContent(html_content))
+
+            response = self.client.client.mail.send.post(request_body=mail.get())
+
+            logger.info(
+                f"Email sent to {to_email}: status={response.status_code}"
+            )
+            return {
+                "success": 200 <= response.status_code < 300,
+                "status_code": response.status_code,
+            }
+
+        except Exception as e:
+            logger.error(f"Email send failed to {to_email}: {e}")
+            return {"success": False, "error": str(e)}
+
+    async def send_compliance_alert(
+        self,
+        to_email: str,
+        client_name: str,
+        alert_title: str,
+        alert_message: str,
+        severity: str,
+        deadline: Optional[str] = None,
+    ) -> dict:
+        """Send a formatted compliance alert email."""
+        subject = f"[ComplianceIQ] {severity.upper()} — {alert_title}"
+
+        html = self._build_alert_html(
+            client_name=client_name,
+            title=alert_title,
+            message=alert_message,
+            severity=severity,
+            deadline=deadline,
+        )
+
+        return await self.send_email(
+            to_email=to_email,
+            subject=subject,
+            plain_text=alert_message,
+            html_content=html,
+        )
+
+    async def send_weekly_digest(
+        self,
+        to_email: str,
+        client_name: str,
+        summary_data: dict,
+    ) -> dict:
+        """Send a weekly compliance digest email."""
+        subject = f"[ComplianceIQ] Weekly Compliance Digest — {client_name}"
+
+        html = self._build_digest_html(client_name, summary_data)
+        plain = self._build_digest_plain(client_name, summary_data)
+
+        return await self.send_email(
+            to_email=to_email,
+            subject=subject,
+            plain_text=plain,
+            html_content=html,
+        )
+
+    @staticmethod
+    def _build_alert_html(
+        client_name: str,
+        title: str,
+        message: str,
+        severity: str,
+        deadline: Optional[str],
+    ) -> str:
+        severity_colors = {
+            "critical": "#dc2626",
+            "important": "#f59e0b",
+            "informational": "#3b82f6",
+        }
+        color = severity_colors.get(severity, "#6b7280")
+
+        deadline_html = ""
+        if deadline:
+            deadline_html = f'<p style="font-size:18px;"><strong>📅 Deadline:</strong> {deadline}</p>'
+
+        return f"""
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: {color}; padding: 20px; border-radius: 8px 8px 0 0;">
+                <h1 style="color: white; margin: 0; font-size: 24px;">ComplianceIQ Alert</h1>
+                <p style="color: rgba(255,255,255,0.9); margin: 5px 0 0 0;">
+                    {severity.upper()} Priority
+                </p>
+            </div>
+            <div style="padding: 24px; border: 1px solid #e5e7eb; border-top: none;">
+                <p>Dear {client_name},</p>
+                <h2 style="color: #1f2937;">{title}</h2>
+                <div style="background: #f9fafb; padding: 16px; border-radius: 8px; margin: 16px 0;">
+                    {message.replace(chr(10), '<br>')}
+                </div>
+                {deadline_html}
+                <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;">
+                <p style="color: #6b7280; font-size: 12px;">
+                    This alert was generated by ComplianceIQ — AI Compliance Monitoring System.
+                    To manage your notification preferences, visit your dashboard.
+                </p>
+            </div>
+        </div>
+        """
+
+    @staticmethod
+    def _build_digest_html(client_name: str, data: dict) -> str:
+        alerts = data.get("alerts", [])
+        deadlines = data.get("deadlines", [])
+        score = data.get("compliance_score", "N/A")
+
+        alert_rows = ""
+        for a in alerts[:10]:
+            severity_colors = {"critical": "#dc2626", "important": "#f59e0b", "informational": "#3b82f6"}
+            color = severity_colors.get(a.get("severity", ""), "#6b7280")
+            alert_rows += f"""
+            <tr>
+                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">
+                    <span style="background: {color}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px;">
+                        {a.get('severity', 'info').upper()}
+                    </span>
+                </td>
+                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">{a.get('title', '')}</td>
+                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">{a.get('date', '')}</td>
+            </tr>
+            """
+
+        return f"""
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: #1e40af; padding: 20px; border-radius: 8px 8px 0 0;">
+                <h1 style="color: white; margin: 0;">Weekly Compliance Digest</h1>
+                <p style="color: rgba(255,255,255,0.9); margin: 5px 0 0 0;">{client_name}</p>
+            </div>
+            <div style="padding: 24px; border: 1px solid #e5e7eb; border-top: none;">
+                <h2>Compliance Score: {score}</h2>
+                <h3>Recent Alerts</h3>
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="background: #f9fafb;">
+                            <th style="padding: 8px; text-align: left;">Severity</th>
+                            <th style="padding: 8px; text-align: left;">Title</th>
+                            <th style="padding: 8px; text-align: left;">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>{alert_rows}</tbody>
+                </table>
+                <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;">
+                <p style="color: #6b7280; font-size: 12px;">
+                    Powered by ComplianceIQ — AI Compliance Monitoring System
+                </p>
+            </div>
+        </div>
+        """
+
+    @staticmethod
+    def _build_digest_plain(client_name: str, data: dict) -> str:
+        lines = [
+            f"Weekly Compliance Digest — {client_name}",
+            "=" * 50,
+            f"Compliance Score: {data.get('compliance_score', 'N/A')}",
+            "",
+            "Recent Alerts:",
+        ]
+        for a in data.get("alerts", [])[:10]:
+            lines.append(f"  [{a.get('severity', 'info').upper()}] {a.get('title', '')}")
+        return "\n".join(lines)

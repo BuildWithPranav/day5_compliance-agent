@@ -1,0 +1,35 @@
+# Logs
+logs/
+*.log
+
+# Data
+data/
+*.pdf
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Environment
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Docker volumes
+pgdata/
+redisdata/
+chromadata/
